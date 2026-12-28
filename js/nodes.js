@@ -25,11 +25,32 @@ class PlanimeterNodes {
         ];
 
     this.draggingIndex = -1;
+    this.selectedIndex = -1;
     this.time = 0;
 
     // Territory tracing state
     this.traceActive = false;
     this.tracedArea = 0;
+  }
+
+  /**
+   * Cycles to the next planimeter node and moves the player wheel to it,
+   * allowing quick navigation between connected node positions.
+   */
+  focusNextNode(player) {
+    if (!this.nodes.length) return null;
+    this.selectedIndex = (this.selectedIndex + 1) % this.nodes.length;
+    const target = this.nodes[this.selectedIndex];
+    target.active = true;
+    target.pulse = 1;
+
+    if (player) {
+      const pos = this.getNodeScreenPos(target);
+      const bounds = player.getBounds();
+      player.x = Math.max(bounds.minX, Math.min(bounds.maxX, pos.x));
+      player.y = Math.max(bounds.minY, Math.min(bounds.maxY, pos.y));
+    }
+    return target;
   }
 
   getNodeScreenPos(node) {

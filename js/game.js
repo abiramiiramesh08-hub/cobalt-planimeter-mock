@@ -55,8 +55,8 @@ class Game {
     this.background.setTheme(levelNum);
 
     if (levelNum === 3) {
-      // Phase 13: Level 3 — Core Reactor Cavern (unlocked after Level 2 victory)
-      this.targetArea = 42.0;
+      // Phase 15: Level 3 — 6 connected hexagonal planimeter nodes
+      this.targetArea = 48.0;
       this.tolerance = 2.5;
       this.grid = new PlanimeterGrid(this.width, this.height, {
         cols: 26,
@@ -66,10 +66,12 @@ class Game {
       });
       this.nodes = new PlanimeterNodes(this.grid, {
         initialNodes: [
-          { id: "A", col: 5, row: 3 },
-          { id: "B", col: 21, row: 3 },
-          { id: "C", col: 21, row: 11 },
-          { id: "D", col: 5, row: 11 },
+          { id: "A", col: 9, row: 2 },
+          { id: "B", col: 17, row: 2 },
+          { id: "C", col: 22, row: 7 },
+          { id: "D", col: 17, row: 12 },
+          { id: "E", col: 9, row: 12 },
+          { id: "F", col: 4, row: 7 },
         ],
       });
       if (this.levelTitleEl) {
@@ -182,6 +184,11 @@ class Game {
         this.tracer.clearAll();
         this.prevClosedCount = 0;
         this.resultTimer = 0;
+        return;
+      }
+
+      if (e.code === "KeyN") {
+        this.nodes.focusNextNode(this.player);
         return;
       }
 
