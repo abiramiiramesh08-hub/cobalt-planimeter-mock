@@ -72,6 +72,7 @@ class Game {
       }
     }
 
+    this.tremors = new MagneticTremors(this.grid, levelNum);
     this.bumpers = new BumperWalls(this.grid, levelNum);
     this.tracer = new TerritoryTracer(this.grid);
     this.player = new CobaltWheelPlayer(this.grid);
@@ -246,6 +247,7 @@ class Game {
     }
 
     this.player.update(dt, this.keys);
+    this.tremors.update(dt, this.player);
     this.bumpers.resolveCollisions(dt, this.player);
     this.tracer.update(dt, this.player);
     this.nodes.update(dt, this.player);
@@ -281,6 +283,7 @@ class Game {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.background.render(this.ctx);
     this.grid.render(this.ctx);
+    this.tremors.render(this.ctx);
     this.bumpers.render(this.ctx);
     this.tracer.render(this.ctx);
     this.nodes.render(this.ctx, this.player);
