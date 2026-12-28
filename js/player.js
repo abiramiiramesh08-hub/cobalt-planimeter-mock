@@ -14,6 +14,48 @@ class CobaltWheelPlayer {
 
     this.angle = 0;
     this.pulseTime = 0;
+
+    // Velocity & rebound state for angled bumper reflections
+    this.vx = 0;
+    this.vy = 0;
+    this.reboundVx = 0;
+    this.reboundVy = 0;
+    this.reboundTimer = 0;
+    this.reboundDuration = 0.22;
+  }
+
+  /**
+   * Reflects the player's velocity across collision normal (nx, ny)
+   * so the wheel rebounds smoothly at the true collision angle.
+   */
+  applyRebound(nx, ny) {
+    const dot = this.vx * nx + this.vy * ny;
+    let rx;
+    let ry;
+
+    if (dot < 0) {
+      // Standard reflection: r = v - 2(v·n)n
+      rx = this.vx - 2 * dot * nx;
+      ry = this.vy - 2 * dot * ny;
+    } else {
+      // Fallback: push out along the surface normal
+      rx = nx;
+      ry = ny;
+    }
+
+    const rLen = Math.hypot(rx, ry);
+    const bounceSpeed = this.speed * 1.2;
+    if (rLen > 0.0001) {
+      this.reboundVx = (rx / rLen) * bounceSpeed;
+      this.reboundVy = (ry / rLen) * bounceSpeed;
+    } else {
+      this.reboundVx = nx * bounceSpeed;
+      this.reboundVy = ny * bounceSpeed;
+    }
+
+    this.vx = this.reboundVx;
+    this.vy = this.reboundVy;
+    this.reboundTimer = this.reboundDuration;
   }
 
   /**
@@ -39,11 +81,25 @@ class CobaltWheelPlayer {
     if (keys.has("ArrowUp") || keys.has("KeyW")) dy -= 1;
     if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
 
-    if (dx !== 0 || dy !== 0) {
+    if (this.reboundTimer > 0) {
+      // Smoothly apply rebound impulse and fade back into player control
+      const ratio = this.reboundTimer / this.reboundDuration;
+      const moveX = this.reboundVx * ratio;
+      const moveY = this.reboundVy * ratio;
+
+      this.x += moveX * dt;
+      this.y += moveY * dt;
+      this.angle += Math.hypot(moveX, moveY) * dt / this.radius;
+
+      this.reboundTimer = Math.max(0, this.reboundTimer - dt);
+    } else if (dx !== 0 || dy !== 0) {
       // Normalize diagonal movement so speed is consistent in all directions
       const len = Math.hypot(dx, dy);
       dx /= len;
       dy /= len;
+
+      this.vx = dx * this.speed;
+      this.vy = dy * this.speed;
 
       const moveDist = this.speed * dt;
       this.x += dx * moveDist;
@@ -52,6 +108,8 @@ class CobaltWheelPlayer {
       // Rotate the wheel slowly as it rolls across the grid
       this.angle += moveDist / this.radius;
     } else {
+      this.vx = 0;
+      this.vy = 0;
       // Very gentle idle rotation
       this.angle += dt * 0.25;
     }

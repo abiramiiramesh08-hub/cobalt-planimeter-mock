@@ -91,6 +91,11 @@ class BumperWalls {
         player.x += nx * overlap;
         player.y += ny * overlap;
 
+        // Calculate angled rebound direction on impact
+        if (typeof player.applyRebound === "function") {
+          player.applyRebound(nx, ny);
+        }
+
         // Visual feedback on contact
         if (wall.hitFlash < 0.6) {
           this.sparks.push({ x: cx, y: cy, radius: 5, life: 1 });
