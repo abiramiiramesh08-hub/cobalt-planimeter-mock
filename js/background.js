@@ -8,6 +8,7 @@ class CobaltMineBackground {
     this.width = width;
     this.height = height;
     this.time = 0;
+    this.level = 1;
 
     // Pre-generate cobalt crystal clusters along walls and ceiling
     this.crystals = [
@@ -33,6 +34,10 @@ class CobaltMineBackground {
     }));
   }
 
+  setTheme(level) {
+    this.level = level;
+  }
+
   update(dt) {
     this.time += dt;
 
@@ -54,9 +59,15 @@ class CobaltMineBackground {
 
     // 1. Deep cavern backdrop gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, "#050914");
-    bgGrad.addColorStop(0.5, "#0b1528");
-    bgGrad.addColorStop(1, "#070d1a");
+    if (this.level === 3) {
+      bgGrad.addColorStop(0, "#030610");
+      bgGrad.addColorStop(0.5, "#071026");
+      bgGrad.addColorStop(1, "#040814");
+    } else {
+      bgGrad.addColorStop(0, "#050914");
+      bgGrad.addColorStop(0.5, "#0b1528");
+      bgGrad.addColorStop(1, "#070d1a");
+    }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
@@ -82,8 +93,12 @@ class CobaltMineBackground {
     ctx.closePath();
     ctx.fill();
 
-    // 4. Wooden mine support beams
-    this.drawSupportBeams(ctx);
+    // 4. Support beams (or deep-crust industrial machinery in Level 3)
+    if (this.level === 3) {
+      this.drawIndustrialMachinery(ctx);
+    } else {
+      this.drawSupportBeams(ctx);
+    }
 
     // 5. Glowing cobalt crystal clusters
     for (const c of this.crystals) {
@@ -113,6 +128,76 @@ class CobaltMineBackground {
     ctx.lineTo(this.width, this.height);
     ctx.closePath();
     ctx.fill();
+  }
+
+  drawIndustrialMachinery(ctx) {
+    // Overhead steel gantry beam
+    ctx.fillStyle = "#1a2840";
+    ctx.fillRect(0, 44, this.width, 12);
+    ctx.strokeStyle = "#3a6ea5";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(0, 44, this.width, 12);
+
+    // Slow moving gantry crane carriage
+    const craneX = 160 + ((Math.sin(this.time * 0.45) + 1) / 2) * (this.width - 320);
+    ctx.fillStyle = "#29466e";
+    ctx.fillRect(craneX - 18, 40, 36, 20);
+    ctx.strokeStyle = "#5ee7ff";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(craneX, 60);
+    ctx.lineTo(craneX, 92);
+    ctx.stroke();
+
+    // Industrial conduit pillars
+    for (const px of [58, this.width - 58]) {
+      ctx.fillStyle = "#142036";
+      ctx.fillRect(px - 14, 56, 28, this.height - 128);
+      ctx.fillStyle = "#243b5e";
+      ctx.fillRect(px - 6, 56, 6, this.height - 128);
+
+      // Pulsing status lamp
+      const blink = 0.5 + 0.5 * Math.sin(this.time * 3 + px);
+      ctx.fillStyle = `rgba(0, 229, 255, ${0.4 + 0.6 * blink})`;
+      ctx.beginPath();
+      ctx.arc(px, 95, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rotating cobalt extraction gears on the left and right flanks
+    this.drawGear(ctx, 72, 340, 38, 10, this.time * 0.45);
+    this.drawGear(ctx, this.width - 72, 220, 34, 8, -this.time * 0.55);
+  }
+
+  drawGear(ctx, x, y, radius, teeth, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = "rgba(22, 42, 74, 0.85)";
+    ctx.strokeStyle = "rgba(70, 175, 255, 0.5)";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a = (i * Math.PI * 2) / teeth;
+      const a1 = a - 0.14;
+      const a2 = a + 0.14;
+      const rOut = radius + 8;
+      if (i === 0) ctx.moveTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
+      ctx.lineTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+      ctx.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+      ctx.lineTo(Math.cos(a2) * radius, Math.sin(a2) * radius);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#081224";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawSupportBeams(ctx) {

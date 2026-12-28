@@ -52,6 +52,7 @@ class Game {
     this.prevClosedCount = 0;
     this.isPaused = false;
     this.statusEl.textContent = "RUNNING";
+    this.background.setTheme(levelNum);
 
     if (levelNum === 3) {
       // Phase 13: Level 3 — Core Reactor Cavern (unlocked after Level 2 victory)
@@ -264,6 +265,7 @@ class Game {
     this.prevClosedCount = 0;
     this.isPaused = false;
     this.statusEl.textContent = "RUNNING";
+    this.background.setTheme(this.level);
     this.tracer.clearAll();
     this.player.x = this.grid.originX + this.grid.width / 2;
     this.player.y = this.grid.originY + this.grid.height / 2;
