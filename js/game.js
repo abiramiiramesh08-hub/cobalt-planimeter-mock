@@ -20,6 +20,7 @@ class Game {
     this.lastReward = 0;
     this.timeUp = false;
     this.timeRemaining = 60;
+    this.level3Unlocked = false;
 
     this.width = canvas.width;
     this.height = canvas.height;
@@ -42,7 +43,7 @@ class Game {
     this.level = levelNum;
     this.levelComplete = false;
     this.timeUp = false;
-    this.timeRemaining = levelNum === 2 ? 75 : 60;
+    this.timeRemaining = levelNum === 3 ? 90 : levelNum === 2 ? 75 : 60;
     this.lastReward = 0;
     this.lastEnclosedArea = 0;
     this.resultMessage = "";
@@ -52,7 +53,28 @@ class Game {
     this.isPaused = false;
     this.statusEl.textContent = "RUNNING";
 
-    if (levelNum === 2) {
+    if (levelNum === 3) {
+      // Phase 13: Level 3 — Core Reactor Cavern (unlocked after Level 2 victory)
+      this.targetArea = 42.0;
+      this.tolerance = 2.5;
+      this.grid = new PlanimeterGrid(this.width, this.height, {
+        cols: 26,
+        rows: 14,
+        cellSize: 28,
+        originY: 56,
+      });
+      this.nodes = new PlanimeterNodes(this.grid, {
+        initialNodes: [
+          { id: "A", col: 5, row: 3 },
+          { id: "B", col: 21, row: 3 },
+          { id: "C", col: 21, row: 11 },
+          { id: "D", col: 5, row: 11 },
+        ],
+      });
+      if (this.levelTitleEl) {
+        this.levelTitleEl.textContent = "Level 3 — Core Reactor Cavern";
+      }
+    } else if (levelNum === 2) {
       // Phase 7: Deep Vein Chamber — denser grid, 4 nodes, tighter target
       this.targetArea = 36.0;
       this.tolerance = 3.0;
@@ -120,6 +142,17 @@ class Game {
         return;
       }
 
+      if (e.code === "Digit3") {
+        if (this.level3Unlocked) {
+          this.loadLevel(3);
+        } else {
+          this.resultStatus = "fail";
+          this.resultMessage = "LEVEL 3 LOCKED — Complete Level 2 to unlock!";
+          this.resultTimer = 2.5;
+        }
+        return;
+      }
+
       if (e.code === "KeyR") {
         e.preventDefault();
         this.restartLevel();
@@ -128,7 +161,13 @@ class Game {
 
       if (this.levelComplete && e.code === "Enter") {
         e.preventDefault();
-        this.loadLevel(this.level === 1 ? 2 : 1);
+        if (this.level === 1) {
+          this.loadLevel(2);
+        } else if (this.level === 2 && this.level3Unlocked) {
+          this.loadLevel(3);
+        } else {
+          this.loadLevel(1);
+        }
         return;
       }
 
@@ -310,6 +349,10 @@ class Game {
         this.score += this.lastReward;
         this.completedCount += 1;
 
+        if (this.level === 2) {
+          this.level3Unlocked = true;
+        }
+
         this.resultStatus = "success";
         this.resultMessage = `SUCCESS! +${this.lastReward} pts`;
         this.levelComplete = true;
@@ -389,7 +432,17 @@ class Game {
       this.ctx.textAlign = "center";
       this.ctx.fillStyle = "#5cffc8";
       this.ctx.font = "bold 24px 'Segoe UI', sans-serif";
-      this.ctx.fillText(`LEVEL ${this.level} COMPLETE!`, this.width / 2, cy + 48);
+      const victoryTitle =
+        this.level === 2
+          ? "LEVEL 2 VICTORY!"
+          : `LEVEL ${this.level} COMPLETE!`;
+      this.ctx.fillText(victoryTitle, this.width / 2, cy + 44);
+
+      if (this.level === 2 && this.level3Unlocked) {
+        this.ctx.fillStyle = "#ffd166";
+        this.ctx.font = "bold 13px Consolas, monospace";
+        this.ctx.fillText("★ LEVEL 3 UNLOCKED ★", this.width / 2, cy + 68);
+      }
 
       this.ctx.fillStyle = "#d8f3ff";
       this.ctx.font = "15px Consolas, monospace";
@@ -422,6 +475,8 @@ class Game {
       const nextHint =
         this.level === 1
           ? "Press Enter for Level 2  ·  R to Replay"
+          : this.level === 2
+          ? "Press Enter for Level 3  ·  R to Replay"
           : "Press Enter for Level 1  ·  R to Replay";
       this.ctx.fillText(nextHint, this.width / 2, cy + 202);
       this.ctx.restore();
@@ -433,7 +488,11 @@ class Game {
       this.ctx.textAlign = "center";
       this.ctx.fillStyle = "#ff6b7a";
       this.ctx.font = "bold 30px 'Segoe UI', sans-serif";
-      this.ctx.fillText("TIME UP!", this.width / 2, this.height / 2 - 26);
+      this.ctx.fillText(
+        `LEVEL ${this.level} DEFEAT — TIME UP!`,
+        this.width / 2,
+        this.height / 2 - 26
+      );
 
       this.ctx.fillStyle = "#ffd6dc";
       this.ctx.font = "16px Consolas, monospace";
