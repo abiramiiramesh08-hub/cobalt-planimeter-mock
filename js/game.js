@@ -9,10 +9,26 @@ class Game {
     this.statusEl = statusEl;
     this.coordEl = document.getElementById("coordDisplay");
     this.areaEl = document.getElementById("areaDisplay");
+    this.targetEl = document.getElementById("targetDisplay");
 
     this.width = canvas.width;
     this.height = canvas.height;
     this.isPaused = false;
+
+    // Level 1 target & completion state
+    this.level = 1;
+    this.targetArea = 24.0;
+    this.tolerance = 4.0;
+    this.levelComplete = false;
+    this.lastEnclosedArea = 0;
+    this.resultMessage = "";
+    this.resultStatus = "";
+    this.resultTimer = 0;
+    this.prevClosedCount = 0;
+
+    if (this.targetEl) {
+      this.targetEl.textContent = `TARGET: ${this.targetArea.toFixed(1)} u²`;
+    }
 
     this.lastTime = 0;
     this.fpsTimer = 0;
@@ -42,6 +58,12 @@ class Game {
     ]);
 
     window.addEventListener("keydown", (e) => {
+      if (e.code === "KeyR" || (this.levelComplete && e.code === "Enter")) {
+        e.preventDefault();
+        this.restartLevel();
+        return;
+      }
+
       if (e.code === "Space" || e.code === "KeyP") {
         e.preventDefault();
         this.togglePause();
@@ -50,6 +72,8 @@ class Game {
 
       if (e.code === "KeyC") {
         this.tracer.clearAll();
+        this.prevClosedCount = 0;
+        this.resultTimer = 0;
         return;
       }
 
@@ -107,7 +131,22 @@ class Game {
     });
   }
 
+  restartLevel() {
+    this.levelComplete = false;
+    this.lastEnclosedArea = 0;
+    this.resultMessage = "";
+    this.resultStatus = "";
+    this.resultTimer = 0;
+    this.prevClosedCount = 0;
+    this.isPaused = false;
+    this.statusEl.textContent = "RUNNING";
+    this.tracer.clearAll();
+    this.player.x = this.grid.originX + this.grid.width / 2;
+    this.player.y = this.grid.originY + this.grid.height / 2;
+  }
+
   togglePause() {
+    if (this.levelComplete) return;
     this.isPaused = !this.isPaused;
     this.statusEl.textContent = this.isPaused ? "PAUSED" : "RUNNING";
   }
@@ -145,9 +184,37 @@ class Game {
 
   update(dt) {
     this.background.update(dt);
+    if (this.levelComplete) return;
+
+    if (this.resultTimer > 0) {
+      this.resultTimer = Math.max(0, this.resultTimer - dt);
+    }
+
     this.player.update(dt, this.keys);
     this.tracer.update(dt, this.player);
     this.nodes.update(dt, this.player);
+
+    // Evaluate newly closed territory against Level 1 target
+    const closedCount = this.tracer.closedTerritories.length;
+    if (closedCount > this.prevClosedCount) {
+      const latest = this.tracer.closedTerritories[closedCount - 1];
+      this.lastEnclosedArea = latest.area;
+      this.prevClosedCount = closedCount;
+
+      const diff = latest.area - this.targetArea;
+      if (Math.abs(diff) <= this.tolerance) {
+        this.resultStatus = "success";
+        this.resultMessage = `SUCCESS! Enclosed ${latest.area.toFixed(1)} u²`;
+        this.levelComplete = true;
+        this.statusEl.textContent = "COMPLETE";
+      } else {
+        this.resultStatus = "fail";
+        const hint = diff < 0 ? "Too small" : "Too large";
+        this.resultMessage = `FAILED: ${latest.area.toFixed(1)} u² (${hint} — target ${this.targetArea.toFixed(1)} ± ${this.tolerance.toFixed(1)})`;
+        this.resultTimer = 3.5;
+      }
+    }
+
     if (this.areaEl) {
       const total = this.tracer.totalArea + this.nodes.tracedArea;
       this.areaEl.textContent = `AREA: ${total.toFixed(1)} u²`;
@@ -162,7 +229,83 @@ class Game {
     this.nodes.render(this.ctx, this.player);
     this.player.render(this.ctx);
 
-    if (this.isPaused) {
+    // Failure feedback banner during active play
+    if (!this.levelComplete && this.resultTimer > 0 && this.resultStatus === "fail") {
+      const alpha = Math.min(1, this.resultTimer);
+      const bw = 420;
+      const bx = this.width / 2 - bw / 2;
+      const by = this.grid.originY + this.grid.height - 46;
+
+      this.ctx.save();
+      this.ctx.fillStyle = `rgba(45, 10, 18, ${0.88 * alpha})`;
+      this.ctx.fillRect(bx, by, bw, 32);
+      this.ctx.strokeStyle = `rgba(255, 92, 114, ${0.9 * alpha})`;
+      this.ctx.lineWidth = 1.5;
+      this.ctx.strokeRect(bx, by, bw, 32);
+      this.ctx.fillStyle = `rgba(255, 200, 208, ${alpha})`;
+      this.ctx.font = "bold 13px Consolas, monospace";
+      this.ctx.textAlign = "center";
+      this.ctx.textBaseline = "middle";
+      this.ctx.fillText(this.resultMessage, this.width / 2, by + 16);
+      this.ctx.restore();
+    }
+
+    if (this.levelComplete) {
+      const accuracy = Math.max(
+        0,
+        100 -
+          (Math.abs(this.lastEnclosedArea - this.targetArea) /
+            this.targetArea) *
+            100
+      );
+
+      this.ctx.save();
+      this.ctx.fillStyle = "rgba(4, 12, 26, 0.78)";
+      this.ctx.fillRect(0, 0, this.width, this.height);
+
+      const cw = 380;
+      const ch = 220;
+      const cx = this.width / 2 - cw / 2;
+      const cy = this.height / 2 - ch / 2;
+
+      this.ctx.fillStyle = "rgba(8, 26, 52, 0.96)";
+      this.ctx.fillRect(cx, cy, cw, ch);
+      this.ctx.strokeStyle = "#38e8ff";
+      this.ctx.lineWidth = 2;
+      this.ctx.strokeRect(cx, cy, cw, ch);
+
+      this.ctx.textAlign = "center";
+      this.ctx.fillStyle = "#5cffc8";
+      this.ctx.font = "bold 24px 'Segoe UI', sans-serif";
+      this.ctx.fillText("LEVEL 1 COMPLETE!", this.width / 2, cy + 48);
+
+      this.ctx.fillStyle = "#d8f3ff";
+      this.ctx.font = "15px Consolas, monospace";
+      this.ctx.fillText(
+        `Target Area   : ${this.targetArea.toFixed(1)} u²`,
+        this.width / 2,
+        cy + 94
+      );
+      this.ctx.fillText(
+        `Enclosed Area : ${this.lastEnclosedArea.toFixed(1)} u²`,
+        this.width / 2,
+        cy + 122
+      );
+      this.ctx.fillText(
+        `Accuracy      : ${accuracy.toFixed(0)}%`,
+        this.width / 2,
+        cy + 150
+      );
+
+      this.ctx.fillStyle = "#8fdcff";
+      this.ctx.font = "13px 'Segoe UI', sans-serif";
+      this.ctx.fillText(
+        "Press R or Enter to Play Again",
+        this.width / 2,
+        cy + 190
+      );
+      this.ctx.restore();
+    } else if (this.isPaused) {
       this.ctx.fillStyle = "rgba(5, 10, 22, 0.55)";
       this.ctx.fillRect(0, 0, this.width, this.height);
 
