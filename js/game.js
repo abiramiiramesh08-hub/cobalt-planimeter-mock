@@ -11,6 +11,15 @@ class Game {
     this.areaEl = document.getElementById("areaDisplay");
     this.targetEl = document.getElementById("targetDisplay");
     this.levelTitleEl = document.getElementById("levelTitle");
+    this.timeEl = document.getElementById("timeDisplay");
+    this.scoreEl = document.getElementById("scoreDisplay");
+    this.doneEl = document.getElementById("doneDisplay");
+
+    this.score = 0;
+    this.completedCount = 0;
+    this.lastReward = 0;
+    this.timeUp = false;
+    this.timeRemaining = 60;
 
     this.width = canvas.width;
     this.height = canvas.height;
@@ -32,6 +41,9 @@ class Game {
   loadLevel(levelNum) {
     this.level = levelNum;
     this.levelComplete = false;
+    this.timeUp = false;
+    this.timeRemaining = levelNum === 2 ? 75 : 60;
+    this.lastReward = 0;
     this.lastEnclosedArea = 0;
     this.resultMessage = "";
     this.resultStatus = "";
@@ -187,8 +199,25 @@ class Game {
     });
   }
 
+  updateHud() {
+    if (this.timeEl) {
+      const secs = Math.max(0, Math.ceil(this.timeRemaining));
+      this.timeEl.textContent = `TIME: ${secs}s`;
+      this.timeEl.style.color = secs <= 10 ? "#ff6b7a" : "";
+    }
+    if (this.scoreEl) {
+      this.scoreEl.textContent = `SCORE: ${this.score}`;
+    }
+    if (this.doneEl) {
+      this.doneEl.textContent = `DONE: ${this.completedCount}`;
+    }
+  }
+
   restartLevel() {
     this.levelComplete = false;
+    this.timeUp = false;
+    this.timeRemaining = this.level === 2 ? 75 : 60;
+    this.lastReward = 0;
     this.lastEnclosedArea = 0;
     this.resultMessage = "";
     this.resultStatus = "";
@@ -199,6 +228,7 @@ class Game {
     this.tracer.clearAll();
     this.player.x = this.grid.originX + this.grid.width / 2;
     this.player.y = this.grid.originY + this.grid.height / 2;
+    this.updateHud();
   }
 
   togglePause() {
@@ -240,7 +270,16 @@ class Game {
 
   update(dt) {
     this.background.update(dt);
-    if (this.levelComplete) return;
+    if (this.levelComplete || this.timeUp) return;
+
+    // Countdown timer
+    this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+    if (this.timeRemaining <= 0) {
+      this.timeUp = true;
+      this.statusEl.textContent = "TIME UP";
+      this.updateHud();
+      return;
+    }
 
     if (this.resultTimer > 0) {
       this.resultTimer = Math.max(0, this.resultTimer - dt);
@@ -252,7 +291,7 @@ class Game {
     this.tracer.update(dt, this.player);
     this.nodes.update(dt, this.player);
 
-    // Evaluate newly closed territory against Level 1 target
+    // Evaluate newly closed territory against level target
     const closedCount = this.tracer.closedTerritories.length;
     if (closedCount > this.prevClosedCount) {
       const latest = this.tracer.closedTerritories[closedCount - 1];
@@ -261,8 +300,18 @@ class Game {
 
       const diff = latest.area - this.targetArea;
       if (Math.abs(diff) <= this.tolerance) {
+        const accuracy = Math.max(
+          0,
+          100 - (Math.abs(diff) / this.targetArea) * 100
+        );
+        const accuracyBonus = Math.round(accuracy * 5);
+        const timeBonus = Math.round(this.timeRemaining * 4);
+        this.lastReward = accuracyBonus + timeBonus;
+        this.score += this.lastReward;
+        this.completedCount += 1;
+
         this.resultStatus = "success";
-        this.resultMessage = `SUCCESS! Enclosed ${latest.area.toFixed(1)} u²`;
+        this.resultMessage = `SUCCESS! +${this.lastReward} pts`;
         this.levelComplete = true;
         this.statusEl.textContent = "COMPLETE";
       } else {
@@ -274,9 +323,12 @@ class Game {
     }
 
     if (this.areaEl) {
-      const calcArea = this.lastEnclosedArea || this.tracer.computeArea(this.tracer.activePoints);
+      const calcArea =
+        this.lastEnclosedArea ||
+        this.tracer.computeArea(this.tracer.activePoints);
       this.areaEl.textContent = `CALC: ${calcArea.toFixed(1)} u²`;
     }
+    this.updateHud();
   }
 
   render() {
@@ -359,13 +411,45 @@ class Game {
         cy + 150
       );
 
+      this.ctx.fillText(
+        `Reward        : +${this.lastReward} pts  (Total: ${this.score})`,
+        this.width / 2,
+        cy + 174
+      );
+
       this.ctx.fillStyle = "#8fdcff";
       this.ctx.font = "13px 'Segoe UI', sans-serif";
       const nextHint =
         this.level === 1
           ? "Press Enter for Level 2  ·  R to Replay"
           : "Press Enter for Level 1  ·  R to Replay";
-      this.ctx.fillText(nextHint, this.width / 2, cy + 190);
+      this.ctx.fillText(nextHint, this.width / 2, cy + 202);
+      this.ctx.restore();
+    } else if (this.timeUp) {
+      this.ctx.save();
+      this.ctx.fillStyle = "rgba(26, 6, 12, 0.8)";
+      this.ctx.fillRect(0, 0, this.width, this.height);
+
+      this.ctx.textAlign = "center";
+      this.ctx.fillStyle = "#ff6b7a";
+      this.ctx.font = "bold 30px 'Segoe UI', sans-serif";
+      this.ctx.fillText("TIME UP!", this.width / 2, this.height / 2 - 26);
+
+      this.ctx.fillStyle = "#ffd6dc";
+      this.ctx.font = "16px Consolas, monospace";
+      this.ctx.fillText(
+        `Score: ${this.score}  |  Completed: ${this.completedCount}`,
+        this.width / 2,
+        this.height / 2 + 12
+      );
+
+      this.ctx.fillStyle = "#ff9ea8";
+      this.ctx.font = "14px 'Segoe UI', sans-serif";
+      this.ctx.fillText(
+        "Press R to Retry Level",
+        this.width / 2,
+        this.height / 2 + 48
+      );
       this.ctx.restore();
     } else if (this.isPaused) {
       this.ctx.fillStyle = "rgba(5, 10, 22, 0.55)";
