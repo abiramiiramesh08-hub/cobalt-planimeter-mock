@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cobalt Planimeter — Phase 4: Planimeter Nodes</title>
+  <title>Cobalt Planimeter — Phase 5: Territory Tracing</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <div class="game-container">
     <header class="hud-bar">
       <div class="hud-title">
-        <span class="badge">PHASE 4</span>
-        <h1>Planimeter Nodes — Cobalt Mine</h1>
+        <span class="badge">PHASE 5</span>
+        <h1>Territory Tracing — Cobalt Mine</h1>
       </div>
       <div class="hud-stats">
         <span id="areaDisplay">AREA: 0.0 u&sup2;</span>
@@ -24,12 +24,13 @@
     <canvas id="gameCanvas" width="960" height="540"></canvas>
 
     <footer class="hud-footer">
-      <span>Move with <kbd>Arrow Keys</kbd> / <kbd>WASD</kbd> &middot; Click or Drag Nodes <strong>A</strong> / <strong>B</strong> to trace territory &middot; <kbd>Space</kbd> / <kbd>P</kbd> Pause</span>
+      <span>Move with <kbd>Arrow Keys</kbd> / <kbd>WASD</kbd> to trace &amp; close a loop &middot; <kbd>C</kbd> Clear Traces &middot; <kbd>Space</kbd> / <kbd>P</kbd> Pause</span>
     </footer>
   </div>
 
   <script src="js/background.js"></script>
   <script src="js/grid.js"></script>
+  <script src="js/tracer.js"></script>
   <script src="js/nodes.js"></script>
   <script src="js/player.js"></script>
   <script src="js/game.js"></script>

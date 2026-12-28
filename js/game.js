@@ -20,6 +20,7 @@ class Game {
 
     this.background = new CobaltMineBackground(this.width, this.height);
     this.grid = new PlanimeterGrid(this.width, this.height);
+    this.tracer = new TerritoryTracer(this.grid);
     this.nodes = new PlanimeterNodes(this.grid);
     this.player = new CobaltWheelPlayer(this.grid);
 
@@ -44,6 +45,11 @@ class Game {
       if (e.code === "Space" || e.code === "KeyP") {
         e.preventDefault();
         this.togglePause();
+        return;
+      }
+
+      if (e.code === "KeyC") {
+        this.tracer.clearAll();
         return;
       }
 
@@ -140,9 +146,11 @@ class Game {
   update(dt) {
     this.background.update(dt);
     this.player.update(dt, this.keys);
+    this.tracer.update(dt, this.player);
     this.nodes.update(dt, this.player);
     if (this.areaEl) {
-      this.areaEl.textContent = `AREA: ${this.nodes.tracedArea.toFixed(1)} u²`;
+      const total = this.tracer.totalArea + this.nodes.tracedArea;
+      this.areaEl.textContent = `AREA: ${total.toFixed(1)} u²`;
     }
   }
 
@@ -150,6 +158,7 @@ class Game {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.background.render(this.ctx);
     this.grid.render(this.ctx);
+    this.tracer.render(this.ctx);
     this.nodes.render(this.ctx, this.player);
     this.player.render(this.ctx);
 
