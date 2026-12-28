@@ -8,6 +8,7 @@ class Game {
     this.fpsEl = fpsEl;
     this.statusEl = statusEl;
     this.coordEl = document.getElementById("coordDisplay");
+    this.areaEl = document.getElementById("areaDisplay");
 
     this.width = canvas.width;
     this.height = canvas.height;
@@ -19,6 +20,7 @@ class Game {
 
     this.background = new CobaltMineBackground(this.width, this.height);
     this.grid = new PlanimeterGrid(this.width, this.height);
+    this.nodes = new PlanimeterNodes(this.grid);
     this.player = new CobaltWheelPlayer(this.grid);
 
     this.keys = new Set();
@@ -59,12 +61,19 @@ class Game {
       this.keys.clear();
     });
 
-    this.canvas.addEventListener("mousemove", (e) => {
+    const getCanvasPos = (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      const scaleX = this.width / rect.width;
-      const scaleY = this.height / rect.height;
-      const x = (e.clientX - rect.left) * scaleX;
-      const y = (e.clientY - rect.top) * scaleY;
+      return {
+        x: (e.clientX - rect.left) * (this.width / rect.width),
+        y: (e.clientY - rect.top) * (this.height / rect.height),
+      };
+    };
+
+    this.canvas.addEventListener("mousemove", (e) => {
+      const { x, y } = getCanvasPos(e);
+
+      const hoveringNode = this.nodes.handlePointerMove(x, y);
+      this.canvas.style.cursor = hoveringNode ? "pointer" : "default";
 
       const coord = this.grid.setHoverFromScreen(x, y);
       if (this.coordEl) {
@@ -74,8 +83,18 @@ class Game {
       }
     });
 
+    this.canvas.addEventListener("mousedown", (e) => {
+      const { x, y } = getCanvasPos(e);
+      this.nodes.handlePointerDown(x, y);
+    });
+
+    window.addEventListener("mouseup", () => {
+      this.nodes.handlePointerUp();
+    });
+
     this.canvas.addEventListener("mouseleave", () => {
       this.grid.hoverCoord = null;
+      this.canvas.style.cursor = "default";
       if (this.coordEl) {
         this.coordEl.textContent = "COORD: (--, --)";
       }
@@ -121,12 +140,17 @@ class Game {
   update(dt) {
     this.background.update(dt);
     this.player.update(dt, this.keys);
+    this.nodes.update(dt, this.player);
+    if (this.areaEl) {
+      this.areaEl.textContent = `AREA: ${this.nodes.tracedArea.toFixed(1)} u²`;
+    }
   }
 
   render() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.background.render(this.ctx);
     this.grid.render(this.ctx);
+    this.nodes.render(this.ctx, this.player);
     this.player.render(this.ctx);
 
     if (this.isPaused) {
