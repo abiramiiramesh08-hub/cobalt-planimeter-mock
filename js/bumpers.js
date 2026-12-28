@@ -8,12 +8,39 @@ class BumperWalls {
     this.grid = grid;
     this.halfThickness = 4;
     this.sparks = [];
+    this.time = 0;
     this.walls = this.createWallsForLevel(level);
   }
 
   createWallsForLevel(level) {
     const g = this.grid;
     const toPt = (col, row) => g.gridToScreen(col, row);
+
+    if (level === 3) {
+      // Level 3: 4 static angled walls + 2 moving obstacle bumpers
+      return [
+        { a: toPt(8, 3), b: toPt(10, 5), moveAmp: 0, moveSpeed: 0, phase: 0 },
+        { a: toPt(18, 3), b: toPt(16, 5), moveAmp: 0, moveSpeed: 0, phase: 0 },
+        { a: toPt(8, 11), b: toPt(10, 9), moveAmp: 0, moveSpeed: 0, phase: 0 },
+        { a: toPt(18, 11), b: toPt(16, 9), moveAmp: 0, moveSpeed: 0, phase: 0 },
+        { a: toPt(12, 4), b: toPt(14, 4), moveAmp: 58, moveSpeed: 1.4, phase: 0, axis: "y" },
+        { a: toPt(12, 10), b: toPt(14, 10), moveAmp: 58, moveSpeed: 1.4, phase: Math.PI, axis: "y" },
+      ].map((w) => ({
+        ax: w.a.x,
+        ay: w.a.y,
+        bx: w.b.x,
+        by: w.b.y,
+        baseAx: w.a.x,
+        baseAy: w.a.y,
+        baseBx: w.b.x,
+        baseBy: w.b.y,
+        moveAmp: w.moveAmp,
+        moveSpeed: w.moveSpeed,
+        phase: w.phase,
+        axis: w.axis || "y",
+        hitFlash: 0,
+      }));
+    }
 
     const defs =
       level === 2
@@ -35,6 +62,14 @@ class BumperWalls {
       ay: a.y,
       bx: b.x,
       by: b.y,
+      baseAx: a.x,
+      baseAy: a.y,
+      baseBx: b.x,
+      baseBy: b.y,
+      moveAmp: 0,
+      moveSpeed: 0,
+      phase: 0,
+      axis: "y",
       hitFlash: 0,
     }));
   }
@@ -43,8 +78,20 @@ class BumperWalls {
    * Resolves collision between the player wheel and all angled bumper walls.
    */
   resolveCollisions(dt, player) {
-    // Decay visual feedback timers
+    this.time += dt;
+
+    // Update moving obstacles and decay visual feedback timers
     for (const wall of this.walls) {
+      if (wall.moveAmp > 0) {
+        const offset = Math.sin(this.time * wall.moveSpeed + wall.phase) * wall.moveAmp;
+        if (wall.axis === "x") {
+          wall.ax = wall.baseAx + offset;
+          wall.bx = wall.baseBx + offset;
+        } else {
+          wall.ay = wall.baseAy + offset;
+          wall.by = wall.baseBy + offset;
+        }
+      }
       if (wall.hitFlash > 0) {
         wall.hitFlash = Math.max(0, wall.hitFlash - dt * 3.5);
       }
