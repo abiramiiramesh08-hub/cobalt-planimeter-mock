@@ -14,6 +14,8 @@ class Game {
     this.timeEl = document.getElementById("timeDisplay");
     this.scoreEl = document.getElementById("scoreDisplay");
     this.doneEl = document.getElementById("doneDisplay");
+    this.levelDisplayEl = document.getElementById("levelDisplay");
+    this.audio = new GameAudio();
 
     this.score = 0;
     this.completedCount = 0;
@@ -149,6 +151,13 @@ class Game {
     ]);
 
     window.addEventListener("keydown", (e) => {
+      this.audio.unlock();
+
+      if (e.code === "KeyM") {
+        this.audio.toggleMute();
+        return;
+      }
+
       if (e.code === "Digit1") {
         this.loadLevel(1);
         return;
@@ -272,6 +281,9 @@ class Game {
     if (this.doneEl) {
       this.doneEl.textContent = `DONE: ${this.completedCount}`;
     }
+    if (this.levelDisplayEl) {
+      this.levelDisplayEl.textContent = `LVL: ${this.level}`;
+    }
   }
 
   restartLevel() {
@@ -348,8 +360,13 @@ class Game {
     }
 
     this.player.update(dt, this.keys);
+    if (Math.hypot(this.player.vx, this.player.vy) > 5) {
+      this.audio.playMove(dt);
+    }
     this.tremors.update(dt, this.player);
-    this.bumpers.resolveCollisions(dt, this.player);
+    this.bumpers.resolveCollisions(dt, this.player, () =>
+      this.audio.playCollision()
+    );
     this.tracer.update(dt, this.player);
     this.nodes.update(dt, this.player);
 
@@ -362,6 +379,7 @@ class Game {
 
       const diff = latest.area - this.targetArea;
       if (Math.abs(diff) <= this.tolerance) {
+        this.audio.playSuccess();
         const accuracy = Math.max(
           0,
           100 - (Math.abs(diff) / this.targetArea) * 100
@@ -399,6 +417,7 @@ class Game {
           this.statusEl.textContent = "COMPLETE";
         }
       } else {
+        this.audio.playFailure();
         this.resultStatus = "fail";
         const hint = diff < 0 ? "Too small" : "Too large";
         this.resultMessage = `FAILED: ${latest.area.toFixed(1)} u² (${hint} — target ${this.targetArea.toFixed(1)} ± ${this.tolerance.toFixed(1)})`;

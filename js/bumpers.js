@@ -77,7 +77,7 @@ class BumperWalls {
   /**
    * Resolves collision between the player wheel and all angled bumper walls.
    */
-  resolveCollisions(dt, player) {
+  resolveCollisions(dt, player, onHit) {
     this.time += dt;
 
     // Update moving obstacles and decay visual feedback timers
@@ -146,6 +146,7 @@ class BumperWalls {
         // Visual feedback on contact
         if (wall.hitFlash < 0.6) {
           this.sparks.push({ x: cx, y: cy, radius: 5, life: 1 });
+          if (typeof onHit === "function") onHit();
         }
         wall.hitFlash = 1;
       }
