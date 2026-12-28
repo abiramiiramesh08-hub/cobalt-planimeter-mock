@@ -7,6 +7,7 @@ class Game {
     this.ctx = canvas.getContext("2d");
     this.fpsEl = fpsEl;
     this.statusEl = statusEl;
+    this.coordEl = document.getElementById("coordDisplay");
 
     this.width = canvas.width;
     this.height = canvas.height;
@@ -17,6 +18,7 @@ class Game {
     this.frameCount = 0;
 
     this.background = new CobaltMineBackground(this.width, this.height);
+    this.grid = new PlanimeterGrid(this.width, this.height);
 
     this.bindEvents();
   }
@@ -26,6 +28,28 @@ class Game {
       if (e.code === "Space" || e.code === "KeyP") {
         e.preventDefault();
         this.togglePause();
+      }
+    });
+
+    this.canvas.addEventListener("mousemove", (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const scaleX = this.width / rect.width;
+      const scaleY = this.height / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+
+      const coord = this.grid.setHoverFromScreen(x, y);
+      if (this.coordEl) {
+        this.coordEl.textContent = coord
+          ? `COORD: (${coord.col}, ${coord.row})`
+          : "COORD: (--, --)";
+      }
+    });
+
+    this.canvas.addEventListener("mouseleave", () => {
+      this.grid.hoverCoord = null;
+      if (this.coordEl) {
+        this.coordEl.textContent = "COORD: (--, --)";
       }
     });
   }
@@ -73,6 +97,7 @@ class Game {
   render() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.background.render(this.ctx);
+    this.grid.render(this.ctx);
 
     if (this.isPaused) {
       this.ctx.fillStyle = "rgba(5, 10, 22, 0.55)";
