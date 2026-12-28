@@ -19,16 +19,44 @@ class Game {
 
     this.background = new CobaltMineBackground(this.width, this.height);
     this.grid = new PlanimeterGrid(this.width, this.height);
+    this.player = new CobaltWheelPlayer(this.grid);
+
+    this.keys = new Set();
 
     this.bindEvents();
   }
 
   bindEvents() {
+    const moveKeys = new Set([
+      "ArrowUp",
+      "ArrowDown",
+      "ArrowLeft",
+      "ArrowRight",
+      "KeyW",
+      "KeyA",
+      "KeyS",
+      "KeyD",
+    ]);
+
     window.addEventListener("keydown", (e) => {
       if (e.code === "Space" || e.code === "KeyP") {
         e.preventDefault();
         this.togglePause();
+        return;
       }
+
+      if (moveKeys.has(e.code)) {
+        e.preventDefault();
+        this.keys.add(e.code);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      this.keys.delete(e.code);
+    });
+
+    window.addEventListener("blur", () => {
+      this.keys.clear();
     });
 
     this.canvas.addEventListener("mousemove", (e) => {
@@ -92,12 +120,14 @@ class Game {
 
   update(dt) {
     this.background.update(dt);
+    this.player.update(dt, this.keys);
   }
 
   render() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.background.render(this.ctx);
     this.grid.render(this.ctx);
+    this.player.render(this.ctx);
 
     if (this.isPaused) {
       this.ctx.fillStyle = "rgba(5, 10, 22, 0.55)";

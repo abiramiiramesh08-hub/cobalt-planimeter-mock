@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cobalt Planimeter — Phase 2: Game Grid</title>
+  <title>Cobalt Planimeter — Phase 3: Cobalt Wheel Player</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <div class="game-container">
     <header class="hud-bar">
       <div class="hud-title">
-        <span class="badge">PHASE 2</span>
-        <h1>Planimeter Grid — Cobalt Mine</h1>
+        <span class="badge">PHASE 3</span>
+        <h1>Cobalt Wheel — Cobalt Mine</h1>
       </div>
       <div class="hud-stats">
         <span id="coordDisplay">COORD: (--, --)</span>
@@ -23,12 +23,13 @@
     <canvas id="gameCanvas" width="960" height="540"></canvas>
 
     <footer class="hud-footer">
-      <span>Press <kbd>Space</kbd> or <kbd>P</kbd> to Pause / Resume</span>
+      <span>Move with <kbd>Arrow Keys</kbd> or <kbd>WASD</kbd> &middot; Press <kbd>Space</kbd> or <kbd>P</kbd> to Pause / Resume</span>
     </footer>
   </div>
 
   <script src="js/background.js"></script>
   <script src="js/grid.js"></script>
+  <script src="js/player.js"></script>
   <script src="js/game.js"></script>
   <script src="js/main.js"></script>
 </body>
