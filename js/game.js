@@ -81,7 +81,7 @@ class Game {
       this.targetEl.textContent = `TARGET: ${this.targetArea.toFixed(1)} u²`;
     }
     if (this.areaEl) {
-      this.areaEl.textContent = "AREA: 0.0 u²";
+      this.areaEl.textContent = "CALC: 0.0 u²";
     }
   }
 
@@ -274,8 +274,8 @@ class Game {
     }
 
     if (this.areaEl) {
-      const total = this.tracer.totalArea + this.nodes.tracedArea;
-      this.areaEl.textContent = `AREA: ${total.toFixed(1)} u²`;
+      const calcArea = this.lastEnclosedArea || this.tracer.computeArea(this.tracer.activePoints);
+      this.areaEl.textContent = `CALC: ${calcArea.toFixed(1)} u²`;
     }
   }
 
@@ -347,7 +347,9 @@ class Game {
         cy + 94
       );
       this.ctx.fillText(
-        `Enclosed Area : ${this.lastEnclosedArea.toFixed(1)} u²`,
+        `Enclosed Area : ${this.lastEnclosedArea.toFixed(1)} u²${
+          this.tracer.lastClosedShape ? ` (${this.tracer.lastClosedShape})` : ""
+        }`,
         this.width / 2,
         cy + 122
       );

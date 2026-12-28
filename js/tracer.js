@@ -17,7 +17,56 @@ class TerritoryTracer {
     this.totalArea = 0;
     this.lastClosedTimer = 0;
     this.lastClosedArea = 0;
+    this.lastClosedShape = "";
     this.time = 0;
+  }
+
+  /**
+   * Perpendicular distance from point p to segment (a, b).
+   */
+  perpendicularDistance(p, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+
+  /**
+   * Ramer-Douglas-Peucker simplification for classifying traced shapes.
+   */
+  simplifyPolygon(points, epsilon = 10) {
+    if (points.length < 3) return points.slice();
+    let maxDist = 0;
+    let index = 0;
+    const end = points.length - 1;
+    for (let i = 1; i < end; i++) {
+      const d = this.perpendicularDistance(points[i], points[0], points[end]);
+      if (d > maxDist) {
+        maxDist = d;
+        index = i;
+      }
+    }
+    if (maxDist > epsilon) {
+      const left = this.simplifyPolygon(points.slice(0, index + 1), epsilon);
+      const right = this.simplifyPolygon(points.slice(index), epsilon);
+      return left.slice(0, -1).concat(right);
+    }
+    return [points[0], points[end]];
+  }
+
+  /**
+   * Classifies a closed polygon into a geometric shape name.
+   */
+  classifyShape(points) {
+    const simplified = this.simplifyPolygon(points, 12);
+    const sides = Math.max(3, simplified.length - 1);
+    if (sides === 3) return "Triangle";
+    if (sides === 4) return "Quad";
+    if (sides === 5) return "Pentagon";
+    if (sides === 6) return "Hexagon";
+    return "Polygon";
   }
 
   /**
@@ -101,14 +150,17 @@ class TerritoryTracer {
       if (distToStart <= this.closeRadius) {
         const area = this.computeArea(this.activePoints);
         if (area >= this.minArea) {
+          const shape = this.classifyShape(this.activePoints);
           this.closedTerritories.push({
             points: this.activePoints.slice(),
             area,
+            shape,
             centroid: this.computeCentroid(this.activePoints),
             flash: 1,
           });
           this.totalArea += area;
           this.lastClosedArea = area;
+          this.lastClosedShape = shape;
           this.lastClosedTimer = 2.2;
           // Start a fresh trace from the current player position
           this.activePoints = [{ x: px, y: py }];
@@ -140,16 +192,15 @@ class TerritoryTracer {
       ctx.lineWidth = territory.flash > 0 ? 3 : 2;
       ctx.stroke();
 
-      // Area label at centroid
+      // Shape & area label at centroid
       ctx.fillStyle = "#e0f7ff";
       ctx.font = "bold 12px Consolas, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(
-        `${territory.area.toFixed(1)} u²`,
-        territory.centroid.x,
-        territory.centroid.y
-      );
+      const label = territory.shape
+        ? `${territory.shape}: ${territory.area.toFixed(1)} u²`
+        : `${territory.area.toFixed(1)} u²`;
+      ctx.fillText(label, territory.centroid.x, territory.centroid.y);
       ctx.restore();
     }
 
