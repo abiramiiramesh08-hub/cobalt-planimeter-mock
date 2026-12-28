@@ -55,9 +55,15 @@ class Game {
     this.background.setTheme(levelNum);
 
     if (levelNum === 3) {
-      // Phase 15: Level 3 — 6 connected hexagonal planimeter nodes
-      this.targetArea = 48.0;
-      this.tolerance = 2.5;
+      // Phase 17: Level 3 — 3 sequential target territory objectives
+      this.objectives = [
+        { area: 20.0, tolerance: 2.5 },
+        { area: 34.0, tolerance: 2.5 },
+        { area: 48.0, tolerance: 2.5 },
+      ];
+      this.objectiveIndex = 0;
+      this.targetArea = this.objectives[0].area;
+      this.tolerance = this.objectives[0].tolerance;
       this.grid = new PlanimeterGrid(this.width, this.height, {
         cols: 26,
         rows: 14,
@@ -79,8 +85,10 @@ class Game {
       }
     } else if (levelNum === 2) {
       // Phase 7: Deep Vein Chamber — denser grid, 4 nodes, tighter target
-      this.targetArea = 36.0;
-      this.tolerance = 3.0;
+      this.objectives = [{ area: 36.0, tolerance: 3.0 }];
+      this.objectiveIndex = 0;
+      this.targetArea = this.objectives[0].area;
+      this.tolerance = this.objectives[0].tolerance;
       this.grid = new PlanimeterGrid(this.width, this.height, {
         cols: 24,
         rows: 14,
@@ -100,8 +108,10 @@ class Game {
       }
     } else {
       // Level 1: Unchanged original grid, 2 nodes, and target
-      this.targetArea = 24.0;
-      this.tolerance = 4.0;
+      this.objectives = [{ area: 24.0, tolerance: 4.0 }];
+      this.objectiveIndex = 0;
+      this.targetArea = this.objectives[0].area;
+      this.tolerance = this.objectives[0].tolerance;
       this.grid = new PlanimeterGrid(this.width, this.height);
       this.nodes = new PlanimeterNodes(this.grid);
       if (this.levelTitleEl) {
@@ -115,7 +125,11 @@ class Game {
     this.player = new CobaltWheelPlayer(this.grid);
 
     if (this.targetEl) {
-      this.targetEl.textContent = `TARGET: ${this.targetArea.toFixed(1)} u²`;
+      const objLabel =
+        this.objectives && this.objectives.length > 1
+          ? ` (${this.objectiveIndex + 1}/${this.objectives.length})`
+          : "";
+      this.targetEl.textContent = `TARGET${objLabel}: ${this.targetArea.toFixed(1)} u²`;
     }
     if (this.areaEl) {
       this.areaEl.textContent = "CALC: 0.0 u²";
@@ -362,10 +376,28 @@ class Game {
           this.level3Unlocked = true;
         }
 
-        this.resultStatus = "success";
-        this.resultMessage = `SUCCESS! +${this.lastReward} pts`;
-        this.levelComplete = true;
-        this.statusEl.textContent = "COMPLETE";
+        const hasMoreObjectives =
+          this.objectives &&
+          this.objectiveIndex + 1 < this.objectives.length;
+
+        if (hasMoreObjectives) {
+          const doneNum = this.objectiveIndex + 1;
+          this.objectiveIndex += 1;
+          const nextObj = this.objectives[this.objectiveIndex];
+          this.targetArea = nextObj.area;
+          this.tolerance = nextObj.tolerance;
+          if (this.targetEl) {
+            this.targetEl.textContent = `TARGET (${this.objectiveIndex + 1}/${this.objectives.length}): ${this.targetArea.toFixed(1)} u²`;
+          }
+          this.resultStatus = "success";
+          this.resultMessage = `OBJECTIVE ${doneNum}/${this.objectives.length} DONE! +${this.lastReward} pts — Next: ${this.targetArea.toFixed(1)} u²`;
+          this.resultTimer = 3.0;
+        } else {
+          this.resultStatus = "success";
+          this.resultMessage = `SUCCESS! +${this.lastReward} pts`;
+          this.levelComplete = true;
+          this.statusEl.textContent = "COMPLETE";
+        }
       } else {
         this.resultStatus = "fail";
         const hint = diff < 0 ? "Too small" : "Too large";
@@ -393,20 +425,27 @@ class Game {
     this.nodes.render(this.ctx, this.player);
     this.player.render(this.ctx);
 
-    // Failure feedback banner during active play
-    if (!this.levelComplete && this.resultTimer > 0 && this.resultStatus === "fail") {
+    // Success / Failure feedback banner during active play
+    if (!this.levelComplete && this.resultTimer > 0 && this.resultStatus) {
       const alpha = Math.min(1, this.resultTimer);
-      const bw = 420;
+      const isOk = this.resultStatus === "success";
+      const bw = 460;
       const bx = this.width / 2 - bw / 2;
       const by = this.grid.originY + this.grid.height - 46;
 
       this.ctx.save();
-      this.ctx.fillStyle = `rgba(45, 10, 18, ${0.88 * alpha})`;
+      this.ctx.fillStyle = isOk
+        ? `rgba(8, 38, 28, ${0.9 * alpha})`
+        : `rgba(45, 10, 18, ${0.88 * alpha})`;
       this.ctx.fillRect(bx, by, bw, 32);
-      this.ctx.strokeStyle = `rgba(255, 92, 114, ${0.9 * alpha})`;
+      this.ctx.strokeStyle = isOk
+        ? `rgba(92, 255, 200, ${0.9 * alpha})`
+        : `rgba(255, 92, 114, ${0.9 * alpha})`;
       this.ctx.lineWidth = 1.5;
       this.ctx.strokeRect(bx, by, bw, 32);
-      this.ctx.fillStyle = `rgba(255, 200, 208, ${alpha})`;
+      this.ctx.fillStyle = isOk
+        ? `rgba(180, 255, 232, ${alpha})`
+        : `rgba(255, 200, 208, ${alpha})`;
       this.ctx.font = "bold 13px Consolas, monospace";
       this.ctx.textAlign = "center";
       this.ctx.textBaseline = "middle";
