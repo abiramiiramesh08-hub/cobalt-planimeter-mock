@@ -11,11 +11,18 @@ class PlanimeterNodes {
     this.hitRadius = options.hitRadius || 18;
     this.interactDistance = options.interactDistance || 30;
 
-    // Two default planimeter nodes inside the grid
-    this.nodes = [
-      { id: "A", col: 5, row: 5, active: false, hovered: false, pulse: 0 },
-      { id: "B", col: 15, row: 5, active: false, hovered: false, pulse: 0 },
-    ];
+    // Planimeter nodes inside the grid (defaults to 2 nodes for Level 1)
+    this.nodes = options.initialNodes
+      ? options.initialNodes.map((n) => ({
+          ...n,
+          active: false,
+          hovered: false,
+          pulse: 0,
+        }))
+      : [
+          { id: "A", col: 5, row: 5, active: false, hovered: false, pulse: 0 },
+          { id: "B", col: 15, row: 5, active: false, hovered: false, pulse: 0 },
+        ];
 
     this.draggingIndex = -1;
     this.time = 0;
@@ -47,9 +54,14 @@ class PlanimeterNodes {
       const snapped = this.grid.screenToGrid(x, y);
       if (snapped) {
         const node = this.nodes[this.draggingIndex];
-        // Prevent dropping both nodes on the exact same intersection
-        const other = this.nodes[1 - this.draggingIndex];
-        if (snapped.col !== other.col || snapped.row !== other.row) {
+        // Prevent dropping two nodes on the exact same intersection
+        const occupied = this.nodes.some(
+          (other, idx) =>
+            idx !== this.draggingIndex &&
+            other.col === snapped.col &&
+            other.row === snapped.row
+        );
+        if (!occupied) {
           node.col = snapped.col;
           node.row = snapped.row;
         }
@@ -102,7 +114,7 @@ class PlanimeterNodes {
     }
 
     // Activate territory tracing when at least one node is active
-    this.traceActive = this.nodes[0].active || this.nodes[1].active;
+    this.traceActive = this.nodes.some((n) => n.active);
 
     if (player && this.traceActive) {
       const a = this.nodes[0];
@@ -150,7 +162,7 @@ class PlanimeterNodes {
       ctx.restore();
     }
 
-    // 2. Visual connecting line between the two planimeter nodes
+    // 2. Visual connecting lines between planimeter nodes (line for 2, loop for 3+)
     ctx.save();
     ctx.strokeStyle = this.traceActive
       ? "rgba(0, 229, 255, 0.9)"
@@ -158,31 +170,44 @@ class PlanimeterNodes {
     ctx.lineWidth = this.traceActive ? 2.5 : 2;
     ctx.setLineDash([8, 6]);
     ctx.lineDashOffset = -this.time * 24;
+
+    const edgeCount =
+      this.nodes.length === 2 ? 1 : this.nodes.length;
+
     ctx.beginPath();
-    ctx.moveTo(posA.x, posA.y);
-    ctx.lineTo(posB.x, posB.y);
+    for (let i = 0; i < edgeCount; i++) {
+      const n1 = this.nodes[i];
+      const n2 = this.nodes[(i + 1) % this.nodes.length];
+      const p1 = this.getNodeScreenPos(n1);
+      const p2 = this.getNodeScreenPos(n2);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+    }
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Midpoint distance badge
-    const midX = (posA.x + posB.x) / 2;
-    const midY = (posA.y + posB.y) / 2;
-    const distUnits = Math.hypot(
-      this.nodes[1].col - this.nodes[0].col,
-      this.nodes[1].row - this.nodes[0].row
-    ).toFixed(1);
+    // Midpoint distance badge for each edge
+    for (let i = 0; i < edgeCount; i++) {
+      const n1 = this.nodes[i];
+      const n2 = this.nodes[(i + 1) % this.nodes.length];
+      const p1 = this.getNodeScreenPos(n1);
+      const p2 = this.getNodeScreenPos(n2);
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      const distUnits = Math.hypot(n2.col - n1.col, n2.row - n1.row).toFixed(1);
 
-    ctx.fillStyle = "rgba(6, 16, 34, 0.85)";
-    ctx.fillRect(midX - 30, midY - 11, 60, 20);
-    ctx.strokeStyle = "rgba(0, 194, 255, 0.45)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(midX - 30, midY - 11, 60, 20);
+      ctx.fillStyle = "rgba(6, 16, 34, 0.85)";
+      ctx.fillRect(midX - 28, midY - 10, 56, 18);
+      ctx.strokeStyle = "rgba(0, 194, 255, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(midX - 28, midY - 10, 56, 18);
 
-    ctx.fillStyle = "#b8eaff";
-    ctx.font = "11px Consolas, monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(`${distUnits} u`, midX, midY - 1);
+      ctx.fillStyle = "#b8eaff";
+      ctx.font = "10px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${distUnits} u`, midX, midY - 1);
+    }
     ctx.restore();
 
     // 3. Draw both nodes

@@ -10,39 +10,77 @@ class Game {
     this.coordEl = document.getElementById("coordDisplay");
     this.areaEl = document.getElementById("areaDisplay");
     this.targetEl = document.getElementById("targetDisplay");
+    this.levelTitleEl = document.getElementById("levelTitle");
 
     this.width = canvas.width;
     this.height = canvas.height;
     this.isPaused = false;
-
-    // Level 1 target & completion state
-    this.level = 1;
-    this.targetArea = 24.0;
-    this.tolerance = 4.0;
-    this.levelComplete = false;
-    this.lastEnclosedArea = 0;
-    this.resultMessage = "";
-    this.resultStatus = "";
-    this.resultTimer = 0;
-    this.prevClosedCount = 0;
-
-    if (this.targetEl) {
-      this.targetEl.textContent = `TARGET: ${this.targetArea.toFixed(1)} u²`;
-    }
 
     this.lastTime = 0;
     this.fpsTimer = 0;
     this.frameCount = 0;
 
     this.background = new CobaltMineBackground(this.width, this.height);
-    this.grid = new PlanimeterGrid(this.width, this.height);
-    this.tracer = new TerritoryTracer(this.grid);
-    this.nodes = new PlanimeterNodes(this.grid);
-    this.player = new CobaltWheelPlayer(this.grid);
-
     this.keys = new Set();
 
+    // Load Level 1 by default (unchanged)
+    this.loadLevel(1);
+
     this.bindEvents();
+  }
+
+  loadLevel(levelNum) {
+    this.level = levelNum;
+    this.levelComplete = false;
+    this.lastEnclosedArea = 0;
+    this.resultMessage = "";
+    this.resultStatus = "";
+    this.resultTimer = 0;
+    this.prevClosedCount = 0;
+    this.isPaused = false;
+    this.statusEl.textContent = "RUNNING";
+
+    if (levelNum === 2) {
+      // Phase 7: Deep Vein Chamber — denser grid, 4 nodes, tighter target
+      this.targetArea = 36.0;
+      this.tolerance = 3.0;
+      this.grid = new PlanimeterGrid(this.width, this.height, {
+        cols: 24,
+        rows: 14,
+        cellSize: 30,
+        originY: 56,
+      });
+      this.nodes = new PlanimeterNodes(this.grid, {
+        initialNodes: [
+          { id: "A", col: 5, row: 4 },
+          { id: "B", col: 19, row: 4 },
+          { id: "C", col: 19, row: 10 },
+          { id: "D", col: 5, row: 10 },
+        ],
+      });
+      if (this.levelTitleEl) {
+        this.levelTitleEl.textContent = "Level 2 — Deep Vein Chamber";
+      }
+    } else {
+      // Level 1: Unchanged original grid, 2 nodes, and target
+      this.targetArea = 24.0;
+      this.tolerance = 4.0;
+      this.grid = new PlanimeterGrid(this.width, this.height);
+      this.nodes = new PlanimeterNodes(this.grid);
+      if (this.levelTitleEl) {
+        this.levelTitleEl.textContent = "Level 1 — Cobalt Mine";
+      }
+    }
+
+    this.tracer = new TerritoryTracer(this.grid);
+    this.player = new CobaltWheelPlayer(this.grid);
+
+    if (this.targetEl) {
+      this.targetEl.textContent = `TARGET: ${this.targetArea.toFixed(1)} u²`;
+    }
+    if (this.areaEl) {
+      this.areaEl.textContent = "AREA: 0.0 u²";
+    }
   }
 
   bindEvents() {
@@ -58,9 +96,25 @@ class Game {
     ]);
 
     window.addEventListener("keydown", (e) => {
-      if (e.code === "KeyR" || (this.levelComplete && e.code === "Enter")) {
+      if (e.code === "Digit1") {
+        this.loadLevel(1);
+        return;
+      }
+
+      if (e.code === "Digit2") {
+        this.loadLevel(2);
+        return;
+      }
+
+      if (e.code === "KeyR") {
         e.preventDefault();
         this.restartLevel();
+        return;
+      }
+
+      if (this.levelComplete && e.code === "Enter") {
+        e.preventDefault();
+        this.loadLevel(this.level === 1 ? 2 : 1);
         return;
       }
 
@@ -277,7 +331,7 @@ class Game {
       this.ctx.textAlign = "center";
       this.ctx.fillStyle = "#5cffc8";
       this.ctx.font = "bold 24px 'Segoe UI', sans-serif";
-      this.ctx.fillText("LEVEL 1 COMPLETE!", this.width / 2, cy + 48);
+      this.ctx.fillText(`LEVEL ${this.level} COMPLETE!`, this.width / 2, cy + 48);
 
       this.ctx.fillStyle = "#d8f3ff";
       this.ctx.font = "15px Consolas, monospace";
@@ -299,11 +353,11 @@ class Game {
 
       this.ctx.fillStyle = "#8fdcff";
       this.ctx.font = "13px 'Segoe UI', sans-serif";
-      this.ctx.fillText(
-        "Press R or Enter to Play Again",
-        this.width / 2,
-        cy + 190
-      );
+      const nextHint =
+        this.level === 1
+          ? "Press Enter for Level 2  ·  R to Replay"
+          : "Press Enter for Level 1  ·  R to Replay";
+      this.ctx.fillText(nextHint, this.width / 2, cy + 190);
       this.ctx.restore();
     } else if (this.isPaused) {
       this.ctx.fillStyle = "rgba(5, 10, 22, 0.55)";
