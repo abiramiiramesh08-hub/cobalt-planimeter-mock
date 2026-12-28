@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cobalt Planimeter — Phase 1: Territory Training</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="game-container">
+    <header class="hud-bar">
+      <div class="hud-title">
+        <span class="badge">PHASE 1</span>
+        <h1>Territory Training — Cobalt Mine</h1>
+      </div>
+      <div class="hud-stats">
+        <span id="fpsCounter">FPS: --</span>
+        <span id="gameStatus">RUNNING</span>
+      </div>
+    </header>
+
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <footer class="hud-footer">
+      <span>Press <kbd>Space</kbd> or <kbd>P</kbd> to Pause / Resume</span>
+    </footer>
+  </div>
+
+  <script src="js/background.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
